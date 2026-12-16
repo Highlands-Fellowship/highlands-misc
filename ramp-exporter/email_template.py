@@ -342,16 +342,31 @@ def build_billpay_payment_changed_email(
 ) -> tuple[str, str]:
     """Return (html, plain_text) when bills already exported to Sage had their
     Ramp payment cancelled, reversed, or replaced afterward."""
-    void_step = (
-        "Void each original payment listed below: Tasks &rsaquo; Void Checks, with the "
-        "void date set to when Ramp cancelled/reversed it (bill&rsquo;s Activity tab in Ramp)"
+    # Which fix applies depends on whether the original check is already
+    # cleared on a bank reconciliation in Sage, which the exporter can't see.
+    # Sage hides cleared checks from Void Checks, and voiding one would undo a
+    # finished reconciliation (Appalachian Trades 9GU7V8ZEBK: cleared on the
+    # 11/30 statement, money returned by Ramp 12/14, reissued 12/15).
+    check_step = (
+        "<strong>First, find each original payment</strong> listed below in "
+        "Tasks &rsaquo; Void Checks (use the cash account on the payment).<br><br>"
     )
+    when_cancelled = "the day Ramp cancelled or returned it (bill&rsquo;s Activity tab in Ramp)"
     if has_csv:
         import_path = (
-            f"1. {void_step} &mdash; skip any already voided<br>"
-            "2. <strong>sage_bill_payments_changed_*.csv</strong> &rsaquo; "
-            "File &rsaquo; Select Import/Export &rsaquo; Accounts Payable &rsaquo; Payments Journal &rsaquo; Import<br>"
-            "Do not re-import the purchase &mdash; the invoice is already in Sage."
+            check_step
+            + "<strong>A. The check is in the Void Checks list</strong> (not cleared yet):<br>"
+            f"1. Void it, with the void date set to {when_cancelled}. Skip if already voided.<br>"
+            "2. Import <strong>sage_bill_payments_changed_*.csv</strong>: "
+            "File &rsaquo; Select Import/Export &rsaquo; Accounts Payable &rsaquo; Payments Journal &rsaquo; Import<br><br>"
+            "<strong>B. The check is not in the list</strong> (already cleared on a bank "
+            "reconciliation, so the money left the bank and came back):<br>"
+            "Do not void it, do not change the old reconciliation, and do not import the CSV.<br>"
+            f"1. In Receipts, record the money coming back as a deposit, dated {when_cancelled}, "
+            "coded to the same expense account as the original invoice.<br>"
+            "2. Record the replacement payment shown below as a payment applied to expenses, "
+            "coded to that same expense account (not applied to the invoice).<br><br>"
+            "Either way, do not re-import the purchase. The invoice is already in Sage."
         )
         intro = (
             f"{count} bill(s) already exported to Sage 50 had their Ramp payment changed. "
@@ -359,8 +374,15 @@ def build_billpay_payment_changed_email(
         )
     else:
         import_path = (
-            f"{void_step}.<br>"
-            "Any replacement payment will be emailed automatically once it completes."
+            check_step
+            + "<strong>A. The check is in the Void Checks list</strong> (not cleared yet): "
+            f"void it, with the void date set to {when_cancelled}.<br><br>"
+            "<strong>B. The check is not in the list</strong> (already cleared on a bank "
+            "reconciliation): do not void it. In Receipts, record the money coming back "
+            f"as a deposit, dated {when_cancelled}, coded to the same expense account as "
+            "the original invoice.<br><br>"
+            "Any replacement payment will be emailed automatically once it completes. "
+            "If you used option B, record it by hand as described in that email, not by importing the CSV."
         )
         intro = (
             f"{count} bill(s) already exported to Sage 50 had their Ramp payment "
