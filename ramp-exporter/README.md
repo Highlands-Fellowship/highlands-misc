@@ -185,8 +185,15 @@ Import into Sage 50 via: **File → Select Import/Export → General Ledger → 
 
 Every run first checks bills already sent to Sage for a Ramp payment that was later **cancelled, reversed, or replaced**. Ramp keeps those bills marked synced, so without this check the change never reaches Sage. For example, a check sent to Sage in July, then cancelled and re-paid by ACH in September: Sage kept the voided check and never got the ACH.
 
-- **Payment cancelled, nothing replacing it yet:** one alert email ("Bill Payments Changed After Export"). **Void the original payment in Sage** (Tasks > Void Checks) with the void date set to when Ramp cancelled or reversed it, shown on the bill's Activity tab.
-- **A replacement payment has left the bank:** a second alert with `sage_bill_payments_changed_YYYYMMDD.csv` attached. Void the original if you haven't already, then import the CSV into the **Payments Journal**. Don't re-import the purchase, because the invoice is already in Sage.
+- **Payment cancelled, nothing replacing it yet:** one alert email ("Bill Payments Changed After Export").
+- **A replacement payment has left the bank:** a second alert with `sage_bill_payments_changed_YYYYMMDD.csv` attached.
+
+What to do in Sage depends on whether the original check is already **cleared** on a bank reconciliation. The exporter can't see that, so the email gives both paths. Look for the original in Tasks > Void Checks (Sage hides cleared checks there):
+
+- **Listed (not cleared):** void it, dated when Ramp cancelled or returned it (bill's Activity tab), then import the CSV into the **Payments Journal** if one was sent.
+- **Not listed (cleared):** the money left the bank and came back. Don't void it, don't touch the old reconciliation, and don't import the CSV (it would pay the invoice twice). Instead record (1) a deposit in Receipts for the returned money, dated when Ramp returned it, and (2) the replacement as a payment applied to expenses, both coded to the original invoice's expense account. Example: Appalachian Trades check 9GU7V8ZEBK, cleared on the 11/30/2026 statement, returned 12/14, reissued as B3937LUA7N on 12/15.
+
+Never re-import the purchase; the invoice is already in Sage.
 
 What was sent is tracked in `exported_bill_payments.json`. Bills exported before this check existed start being tracked from their current payment the first time it runs, so it can't catch changes that happened before then. A failure in this check is logged and never blocks the day's normal export.
 
